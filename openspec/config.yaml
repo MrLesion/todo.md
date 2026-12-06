@@ -1,0 +1,95 @@
+schema: spec-driven
+githubCopilot:
+  cloudAgent: true
+
+context: |
+  Project: Markdown Task Workspace
+
+  A local-first Python desktop application for managing workflow tasks and ideas using Markdown files.
+
+  Technology:
+  - Python and PySide6/Qt.
+  - Qt WebEngine for isolated interactive HTML previews.
+  - Markdown with YAML front matter.
+  - pytest for automated testing.
+  - PyInstaller for distribution.
+
+  Architecture:
+  - Filesystem is the single source of truth.
+  - No database, SQLite, backend server, cloud services or synchronization.
+  - Separate UI, domain, workspace repository, preview and preferences layers.
+  - UI must access workspace data through repository/service classes.
+
+  Workspace:
+  - User-selected root folder.
+  - categories/ contains category folders.
+  - Each category has category.md.
+  - Each item is stored as <stable-id>.md.
+  - Item assets are stored under category-specific assets/<item-id>/ folders.
+  - .trash/ contains recoverable deletions.
+  - Todo and Ideas are the initial categories.
+  - Categories have one of two types: workflow or ideas.
+
+  Workflow:
+  - Shared statuses and fixed Low, Medium and High priorities.
+  - List and Kanban views.
+  - Drag-and-drop updates status or priority.
+  - Items support descriptions, links, people, notes and DevOps task ID references.
+  - DevOps IDs are references only, without API integration.
+
+  Ideas:
+  - Markdown-based content.
+  - Local image attachments.
+  - Optional interactive HTML previews.
+
+  Data integrity:
+  - Stable IDs and workspace-relative asset paths.
+  - Atomic file writes.
+  - External modification detection and conflict handling.
+  - Preserve invalid files and report parsing errors.
+  - Deletions must be recoverable through Trash.
+  - Never silently overwrite or discard user data.
+
+  Security:
+  - HTML previews must not expose application bridges or unrestricted filesystem access.
+  - Preview assets must be explicitly restricted.
+  - External navigation requires explicit user action.
+
+  Application preferences may store UI settings and the last-opened workspace path, but never workspace content.
+
+rules:
+  proposal:
+    - Keep scope aligned with the local-first, file-backed desktop application.
+    - Explicitly identify functionality that is outside the proposal scope.
+
+  design:
+    - Preserve separation between UI, domain, repository and preview layers.
+    - Specify filesystem behavior, validation and failure handling.
+    - Address security implications of HTML preview functionality.
+    - Avoid unnecessary dependencies and architectural complexity.
+
+  specs:
+    - Specify observable behavior and acceptance criteria.
+    - Cover malformed files, external edits, filesystem errors and restoration conflicts.
+    - Distinguish workflow categories from ideas categories.
+
+  tasks:
+    - Break implementation into independently testable tasks.
+    - Include automated tests for filesystem operations and data integrity.
+    - Keep UI implementation separate from domain and repository logic.
+    - Include error handling and security validation in relevant tasks.
+
+operations:
+  apply:
+    guidance:
+      - Inspect existing code before introducing new modules or dependencies.
+      - Implement one logical feature at a time.
+      - Run relevant automated tests after each implementation stage.
+      - Do not mark tasks complete without verifying their acceptance criteria.
+      - Never silently overwrite existing workspace content.
+
+  archive:
+    guidance:
+      - Summarize implemented functionality and outstanding work.
+      - Identify any deviations from the approved design.
+      - Confirm that relevant tests have been executed.

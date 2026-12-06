@@ -9,7 +9,7 @@ a = Analysis(
     [str(ROOT / "src" / "todo_board" / "__main__.py")],
     pathex=[str(ROOT / "src")],
     binaries=[],
-    datas=[],
+    datas=[(str(ROOT / "src" / "assets" / "icon.ico"), "assets")],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -31,6 +31,7 @@ exe = EXE(
     upx=True,
     console=False,
     disable_windowed_traceback=False,
+    icon=str(ROOT / "src" / "assets" / "icon.ico"),
 )
 coll = COLLECT(
     exe,

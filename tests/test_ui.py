@@ -54,12 +54,19 @@ class _DropEvent:
 class MemoryPreferences:
     def __init__(self) -> None:
         self.path = ""
+        self.is_dark_mode = False
 
     def last_workspace(self) -> str:
         return self.path
 
     def set_last_workspace(self, path: str) -> None:
         self.path = path
+
+    def dark_mode(self) -> bool:
+        return self.is_dark_mode
+
+    def set_dark_mode(self, enabled: bool) -> None:
+        self.is_dark_mode = enabled
 
 
 def _app() -> QApplication:
@@ -78,6 +85,84 @@ def test_application_uses_readable_light_palette_for_native_widgets() -> None:
     ).name() == "#ffffff"
     assert "QHeaderView::section" in app.styleSheet()
     window.close()
+
+
+def _contrast_ratio(foreground: str, background: str) -> float:
+    def luminance(color: str) -> float:
+        channels = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+        linear = [
+            channel / 12.92
+            if channel <= 0.04045
+            else ((channel + 0.055) / 1.055) ** 2.4
+            for channel in channels
+        ]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    lighter, darker = sorted(
+        (luminance(foreground), luminance(background)),
+        reverse=True,
+    )
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def test_dark_mode_toggle_updates_palette_and_preferences_with_accessible_contrast() -> None:
+    app = _app()
+    preferences = MemoryPreferences()
+    window = MainWindow(preferences=preferences)
+
+    for enabled, window_color, base_color, text_color in (
+        (True, "#151a23", "#202938", "#f1f5f9"),
+        (False, "#f4f6fa", "#ffffff", "#202b3c"),
+    ):
+        window.dark_mode_action.setChecked(enabled)
+        assert preferences.dark_mode() is enabled
+        palette = app.palette()
+        assert palette.color(QPalette.ColorRole.Window).name() == window_color
+        assert palette.color(QPalette.ColorRole.Base).name() == base_color
+        assert palette.color(QPalette.ColorRole.Text).name() == text_color
+        assert _contrast_ratio(text_color, base_color) >= 4.5
+        assert _contrast_ratio(text_color, window_color) >= 4.5
+
+    assert _contrast_ratio("#667085", "#ffffff") >= 4.5
+    assert _contrast_ratio("#526174", "#eef1f5") >= 4.5
+    assert _contrast_ratio("#aab4c2", "#202938") >= 4.5
+    assert _contrast_ratio("#93c5fd", "#202938") >= 4.5
+    assert _contrast_ratio("#1d4ed8", "#ffffff") >= 4.5
+    window.close()
+
+
+def test_item_preview_colors_follow_the_active_theme() -> None:
+    app = _app()
+    with TemporaryDirectory(dir=Path.cwd()) as directory:
+        root = Path(directory) / "workspace"
+        root.mkdir()
+        workspace = Workspace.open(root)
+        category = next(
+            entry.category
+            for entry in workspace.refresh().categories
+            if entry.category.type is CategoryType.WORKFLOW
+        )
+        item = WorkflowItem(
+            new_id(),
+            "Theme preview",
+            "Preview body text",
+            WorkflowStatus.NOT_STARTED,
+            Priority.MEDIUM,
+        )
+        window = MainWindow(workspace, MemoryPreferences())
+        window.dark_mode_action.setChecked(True)
+        preview = ItemPreviewDialog(workspace, category.id, item)
+        dark_html = preview.markdown_view.toHtml()
+        assert "#f1f5f9" in dark_html
+        assert "#202938" in dark_html
+
+        window.dark_mode_action.setChecked(False)
+        light_html = preview.markdown_view.toHtml()
+        assert "#202b3c" in light_html
+        assert "#ffffff" in light_html
+        preview.close()
+        window.close()
+    app.processEvents()
 
 
 def test_category_selection_and_workflow_item_edit() -> None:

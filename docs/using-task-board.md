@@ -9,6 +9,10 @@
 
 Use **Refresh** after editing workspace files outside the app.
 
+## Appearance
+
+Select **Appearance** in the top-right of the toolbar and choose **Dark mode** to switch between dark and light themes. The selection is saved in application preferences and restored the next time the app starts.
+
 ## Workflow categories
 
 Select **List** or **Kanban** beside the category title. Use **Group by status** or **Group by priority** to choose the groups shown in either view.

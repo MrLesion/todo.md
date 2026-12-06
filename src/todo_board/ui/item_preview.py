@@ -3,8 +3,8 @@ from pathlib import PurePosixPath
 from urllib.parse import quote, unquote
 
 import markdown
-from PySide6.QtCore import QByteArray, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QByteArray, QEvent, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QPalette
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -35,30 +35,51 @@ class _MarkdownPreview(QTextBrowser):
         self.workspace = workspace
         self.category_id = category_id
         self.item_id = item_id
+        self._source = ""
         self.setOpenLinks(False)
         self.setOpenExternalLinks(False)
         self.anchorClicked.connect(self._open_link)
 
     def set_markdown(self, source: str) -> None:
+        self._source = source
         body = markdown.markdown(source, extensions=["fenced_code", "tables"])
         self.document().setBaseUrl(
             QUrl(f"workspace-asset://{quote(self.item_id, safe='')}/")
         )
+        base = self.palette().color(QPalette.ColorRole.Base).name()
+        text = self.palette().color(QPalette.ColorRole.Text).name()
+        alternate = self.palette().color(QPalette.ColorRole.AlternateBase).name()
+        link = "#93c5fd" if self.palette().color(
+            QPalette.ColorRole.Window
+        ).lightness() < 128 else "#1d4ed8"
+        badge_text, badge_background = (
+            ("#e0e7ff", "#343f63")
+            if self.palette().color(QPalette.ColorRole.Window).lightness() < 128
+            else ("#1e3a8a", "#dbeafe")
+        )
+        divider = self.palette().color(QPalette.ColorRole.Mid).name()
         self.setHtml(
             "<html><head><style>"
-            "body { color: #202b3c; font-family: 'Segoe UI', sans-serif; }"
-            "h2, h3 { color: #202b3c; margin-top: 20px; }"
+            f"body {{ color: {text}; background: {base}; "
+            "font-family: 'Segoe UI', sans-serif; }"
+            f"h2, h3 {{ color: {text}; margin-top: 20px; }}"
             "p, li { line-height: 1.5; }"
-            "a { color: #1d4ed8; }"
+            f"a {{ color: {link}; }}"
             "img { max-width: 100%; max-height: 440px; }"
-            "code, pre { background: #edf1f6; border-radius: 4px; }"
+            f"code, pre {{ color: {text}; background: {alternate}; "
+            "border-radius: 4px; }"
             "pre { padding: 10px; white-space: pre-wrap; }"
-            "hr { border: 0; border-top: 1px solid #dce2eb; }"
-            ".badge { color: #1e3a8a; background: #dbeafe; "
+            f"hr {{ border: 0; border-top: 1px solid {divider}; }}"
+            f".badge {{ color: {badge_text}; background: {badge_background}; "
             "border-radius: 10px; padding: 4px 9px; font-weight: 600; }"
             "</style></head><body>"
             f"{body}</body></html>"
         )
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and self._source:
+            self.set_markdown(self._source)
 
     def loadResource(self, _resource_type, name):
         resource_url = QUrl(name)
@@ -120,8 +141,7 @@ class ItemPreviewDialog(QDialog):
             self,
         )
         self.markdown_view.setStyleSheet(
-            "background: white; border: 1px solid #dce2eb; "
-            "border-radius: 8px; padding: 14px;"
+            "border: 1px solid palette(mid); border-radius: 8px; padding: 14px;"
         )
         self.asset_actions = QWidget()
         self.asset_actions_layout = QHBoxLayout(self.asset_actions)

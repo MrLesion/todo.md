@@ -12,10 +12,13 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QSplitter,
     QStackedWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -33,7 +36,7 @@ from ..workspace import CategoryContents, Workspace, WorkspaceError, WorkspaceIt
 from .dialogs import CategoryDialog, ItemDialog, TrashDialog
 from .item_preview import ItemPreviewDialog
 from .preview import HtmlPreviewDialog
-from .theme import apply_light_theme
+from .theme import apply_theme
 from .workflow_board import WorkflowBoardWidget
 
 
@@ -44,12 +47,12 @@ class MainWindow(QMainWindow):
         preferences: Preferences | None = None,
     ) -> None:
         super().__init__()
+        self.preferences = preferences or Preferences()
         application = QApplication.instance()
         if application is not None:
-            apply_light_theme(application)
+            apply_theme(application, self.preferences.dark_mode())
         self.setWindowTitle("Markdown Task Board")
         self.resize(1180, 760)
-        self.preferences = preferences or Preferences()
         self.workspace: Workspace | None = None
         self.current_category: CategoryContents | None = None
         self._categories: dict[str, CategoryContents] = {}
@@ -145,6 +148,24 @@ class MainWindow(QMainWindow):
         ))
         trash_action = toolbar.addAction("Trash")
         trash_action.triggered.connect(self._open_trash)
+        spacer = QWidget()
+        spacer.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Preferred,
+        )
+        toolbar.addWidget(spacer)
+        self.appearance_button = QToolButton()
+        self.appearance_button.setText("Appearance")
+        self.appearance_button.setPopupMode(
+            QToolButton.ToolButtonPopupMode.InstantPopup
+        )
+        self.appearance_menu = QMenu(self.appearance_button)
+        self.appearance_button.setMenu(self.appearance_menu)
+        self.dark_mode_action = self.appearance_menu.addAction("Dark mode")
+        self.dark_mode_action.setCheckable(True)
+        self.dark_mode_action.setChecked(self.preferences.dark_mode())
+        self.dark_mode_action.toggled.connect(self._set_dark_mode)
+        toolbar.addWidget(self.appearance_button)
 
         splitter = QSplitter()
         sidebar = QWidget()
@@ -189,7 +210,7 @@ class MainWindow(QMainWindow):
 
         self.category_description = QLabel("Markdown files remain in your selected folder.")
         self.category_description.setWordWrap(True)
-        self.category_description.setStyleSheet("color: #566176; padding-bottom: 8px;")
+        self.category_description.setStyleSheet("padding-bottom: 8px;")
         content_layout.addWidget(self.category_description)
 
         self.view_mode_combo = QComboBox()
@@ -235,6 +256,12 @@ class MainWindow(QMainWindow):
         self.preview_button.hide()
         self.view_mode_combo.hide()
         self.group_by_combo.hide()
+
+    def _set_dark_mode(self, enabled: bool) -> None:
+        self.preferences.set_dark_mode(enabled)
+        application = QApplication.instance()
+        if application is not None:
+            apply_theme(application, enabled)
 
     def _choose_workspace(self) -> None:
         path = QFileDialog.getExistingDirectory(
